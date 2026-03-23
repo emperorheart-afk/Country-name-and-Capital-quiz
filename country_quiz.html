@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;padding:20px;display:flex;flex-direction:column;align-items:center}
+h1{color:#fff;font-size:1.4rem;margin-bottom:4px;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,.2)}
+.sub{color:#ddd;margin-bottom:14px;font-size:.9rem;text-align:center}
+
+/* Score + Timer Bar */
+.topbar{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:520px;margin-bottom:12px;gap:10px}
+.score-box{background:rgba(255,255,255,0.2);border-radius:12px;padding:8px 16px;color:#fff;font-weight:700;font-size:1rem;text-align:center;flex:1}
+.score-box span{font-size:1.4rem;color:#fde68a}
+.timer-box{background:rgba(255,255,255,0.2);border-radius:12px;padding:8px 16px;color:#fff;font-weight:700;font-size:1rem;text-align:center;min-width:90px}
+.timer-num{font-size:1.6rem;font-weight:800;color:#fde68a;transition:color .3s}
+.timer-num.urgent{color:#f87171;animation:pulse .5s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.15)}}
+
+/* Timer ring */
+.timer-ring{position:relative;width:56px;height:56px;margin:0 auto}
+.timer-ring svg{transform:rotate(-90deg)}
+.timer-ring .bg{fill:none;stroke:rgba(255,255,255,0.2);stroke-width:4}
+.timer-ring .progress{fill:none;stroke:#fde68a;stroke-width:4;stroke-linecap:round;stroke-dasharray:150.8;stroke-dashoffset:0;transition:stroke-dashoffset .9s linear, stroke .3s}
+.timer-ring .progress.urgent{stroke:#f87171}
+.timer-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:1.1rem;font-weight:800;color:#fff}
+
+.card{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:520px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+select{width:100%;padding:11px 14px;border-radius:12px;border:2px solid #e0e0e0;font-size:1rem;outline:none;background:#f9f9f9;margin-top:6px;cursor:pointer}
+.q{margin-top:20px;font-size:1.1rem;font-weight:700;color:#333;text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+button{padding:13px 8px;border-radius:12px;border:2px solid #e0e0e0;background:#f5f5ff;font-size:.95rem;cursor:pointer;font-weight:500;color:#333;transition:all .2s;width:100%}
+button.correct{background:#22c55e;color:#fff;border-color:#22c55e}
+button.wrong{background:#ef4444;color:#fff;border-color:#ef4444}
+button.reveal{background:#f59e0b;color:#fff;border-color:#f59e0b}
+.msg{margin-top:12px;text-align:center;font-weight:600;padding:10px;border-radius:10px;display:none}
+.msg.ok{display:block;background:#dcfce7;color:#15803d}
+.msg.bad{display:block;background:#fee2e2;color:#b91c1c}
+.msg.timeout{display:block;background:#fef3c7;color:#92400e}
+.info{margin-top:20px;background:linear-gradient(135deg,#f0f4ff,#fef9ff);border-radius:16px;padding:18px;display:none;border:2px solid #e8e0ff}
+.info h3{color:#5b21b6;text-align:center;margin-bottom:12px;font-size:1rem}
+.flag-box{width:220px;height:130px;margin:0 auto 14px;border-radius:8px;border:2px solid #ddd;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.15);background:#f9f9f9;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:.85rem}
+.flag-box img{width:100%;height:100%;object-fit:cover;display:block}
+.igrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ibox{background:#fff;border-radius:10px;padding:9px 11px;display:flex;gap:7px;align-items:center;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.ilabel{font-size:.68rem;color:#888;font-weight:600;text-transform:uppercase}
+.ival{font-size:.88rem;font-weight:600;color:#333}
+.reset-btn{margin-top:14px;width:100%;padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:1rem;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>🌍 Mukhilan - Dhiyaa World Country Quiz</h1>
+<p class="sub">How well do you know the world's capitals?</p>
+
+<div class="topbar">
+  <div class="score-box">
+    🏆 Score<br><span id="scoreDisplay">0</span> / <span id="totalDisplay">0</span>
+  </div>
+  <div class="score-box">
+    ✅ Correct<br><span id="correctCount" style="color:#86efac">0</span>
+  </div>
+  <div class="score-box">
+    ❌ Wrong<br><span id="wrongCount" style="color:#fca5a5">0</span>
+  </div>
+  <div style="text-align:center">
+    <div class="timer-ring">
+      <svg width="56" height="56" viewBox="0 0 56 56">
+        <circle class="bg" cx="28" cy="28" r="24"/>
+        <circle class="progress" id="timerRing" cx="28" cy="28" r="24"/>
+      </svg>
+      <div class="timer-center" id="timerNum">–</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <label style="font-weight:600;color:#444">Choose a Country:</label>
+  <select id="sel" onchange="load()">
+    <option value="">-- Select a Country --</option>
+  </select>
+  <div id="quiz" style="display:none">
+    <div class="q" id="qtxt"></div>
+    <div class="grid" id="opts"></div>
+    <div class="msg" id="msg"></div>
+  </div>
+  <div class="info" id="info">
+    <h3>📖 Here's what you learned:</h3>
+    <div class="flag-box" id="flagBox">Loading flag...</div>
+    <div class="igrid">
+      <div class="ibox"><span>🗺️</span><div><div class="ilabel">Country</div><div class="ival" id="iname"></div></div></div>
+      <div class="ibox"><span>🏛️</span><div><div class="ilabel">Capital</div><div class="ival" id="icap"></div></div></div>
+      <div class="ibox"><span>🌍</span><div><div class="ilabel">Continent</div><div class="ival" id="icon"></div></div></div>
+      <div class="ibox"><span>🗣️</span><div><div class="ilabel">Language</div><div class="ival" id="ilang"></div></div></div>
+      <div class="ibox" style="grid-column:span 2"><span>💰</span><div><div class="ilabel">Currency</div><div class="ival" id="icur"></div></div></div>
+    </div>
+    <button class="reset-btn" onclick="resetQuiz()">🔄 Try Another Country</button>
+  </div>
+</div>
+
+<script>
+var countries=[
+["Afghanistan","Kabul","Dari, Pashto","Asia","Afghan Afghani","af"],
+["Albania","Tirana","Albanian","Europe","Albanian Lek","al"],
+["Algeria","Algiers","Arabic","Africa","Algerian Dinar","dz"],
+["Andorra","Andorra la Vella","Catalan","Europe","Euro","ad"],
+["Angola","Luanda","Portuguese","Africa","Angolan Kwanza","ao"],
+["Antigua and Barbuda","Saint John's","English","North America","East Caribbean Dollar","ag"],
+["Argentina","Buenos Aires","Spanish","South America","Argentine Peso","ar"],
+["Armenia","Yerevan","Armenian","Asia","Armenian Dram","am"],
+["Australia","Canberra","English","Oceania","Australian Dollar","au"],
+["Austria","Vienna","German","Europe","Euro","at"],
+["Azerbaijan","Baku","Azerbaijani","Asia","Azerbaijani Manat","az"],
+["Bahamas","Nassau","English","North America","Bahamian Dollar","bs"],
+["Bahrain","Manama","Arabic","Asia","Bahraini Dinar","bh"],
+["Bangladesh","Dhaka","Bengali","Asia","Bangladeshi Taka","bd"],
+["Barbados","Bridgetown","English","North America","Barbadian Dollar","bb"],
+["Belarus","Minsk","Belarusian, Russian","Europe","Belarusian Ruble","by"],
+["Belgium","Brussels","Dutch, French, German","Europe","Euro","be"],
+["Belize","Belmopan","English","North America","Belize Dollar","bz"],
+["Benin","Porto-Novo","French","Africa","West African CFA Franc","bj"],
+["Bhutan","Thimphu","Dzongkha","Asia","Bhutanese Ngultrum","bt"],
+["Bolivia","Sucre","Spanish","South America","Bolivian Boliviano","bo"],
+["Bosnia and Herzegovina","Sarajevo","Bosnian","Europe","Convertible Mark","ba"],
+["Botswana","Gaborone","English, Setswana","Africa","Botswana Pula","bw"],
+["Brazil","Brasília","Portuguese","South America","Brazilian Real","br"],
+["Brunei","Bandar Seri Begawan","Malay","Asia","Brunei Dollar","bn"],
+["Bulgaria","Sofia","Bulgarian","Europe","Bulgarian Lev","bg"],
+["Burkina Faso","Ouagadougou","French","Africa","West African CFA Franc","bf"],
+["Burundi","Gitega","Kirundi, French","Africa","Burundian Franc","bi"],
+["Cabo Verde","Praia","Portuguese","Africa","Cape Verdean Escudo","cv"],
+["Cambodia","Phnom Penh","Khmer","Asia","Cambodian Riel","kh"],
+["Cameroon","Yaoundé","French, English","Africa","CFA Franc","cm"],
+["Canada","Ottawa","English, French","North America","Canadian Dollar","ca"],
+["Central African Republic","Bangui","French, Sango","Africa","CFA Franc","cf"],
+["Chad","N'Djamena","French, Arabic","Africa","CFA Franc","td"],
+["Chile","Santiago","Spanish","South America","Chilean Peso","cl"],
+["China","Beijing","Mandarin Chinese","Asia","Chinese Yuan","cn"],
+["Colombia","Bogotá","Spanish","South America","Colombian Peso","co"],
+["Comoros","Moroni","Comorian, Arabic, French","Africa","Comorian Franc","km"],
+["Congo (DR)","Kinshasa","French","Africa","Congolese Franc","cd"],
+["Congo (Republic)","Brazzaville","French","Africa","CFA Franc","cg"],
+["Costa Rica","San José","Spanish","North America","Costa Rican Colón","cr"],
+["Croatia","Zagreb","Croatian","Europe","Euro","hr"],
+["Cuba","Havana","Spanish","North America","Cuban Peso","cu"],
+["Cyprus","Nicosia","Greek, Turkish","Europe","Euro","cy"],
+["Czech Republic","Prague","Czech","Europe","Czech Koruna","cz"],
+["Denmark","Copenhagen","Danish","Europe","Danish Krone","dk"],
+["Djibouti","Djibouti City","French, Arabic","Africa","Djiboutian Franc","dj"],
+["Dominica","Roseau","English","North America","East Caribbean Dollar","dm"],
+["Dominican Republic","Santo Domingo","Spanish","North America","Dominican Peso","do"],
+["Ecuador","Quito","Spanish","South America","US Dollar","ec"],
+["Egypt","Cairo","Arabic","Africa","Egyptian Pound","eg"],
+["El Salvador","San Salvador","Spanish","North America","US Dollar","sv"],
+["Equatorial Guinea","Malabo","Spanish, French, Portuguese","Africa","CFA Franc","gq"],
+["Eritrea","Asmara","Tigrinya, Arabic, English","Africa","Eritrean Nakfa","er"],
+["Estonia","Tallinn","Estonian","Europe","Euro","ee"],
+["Eswatini","Mbabane","Swati, English","Africa","Swazi Lilangeni","sz"],
+["Ethiopia","Addis Ababa","Amharic","Africa","Ethiopian Birr","et"],
+["Fiji","Suva","English, Fijian, Hindi","Oceania","Fijian Dollar","fj"],
+["Finland","Helsinki","Finnish, Swedish","Europe","Euro","fi"],
+["France","Paris","French","Europe","Euro","fr"],
+["Gabon","Libreville","French","Africa","CFA Franc","ga"],
+["Gambia","Banjul","English","Africa","Gambian Dalasi","gm"],
+["Georgia","Tbilisi","Georgian","Asia","Georgian Lari","ge"],
+["Germany","Berlin","German","Europe","Euro","de"],
+["Ghana","Accra","English","Africa","Ghanaian Cedi","gh"],
+["Greece","Athens","Greek","Europe","Euro","gr"],
+["Grenada","Saint George's","English","North America","East Caribbean Dollar","gd"],
+["Guatemala","Guatemala City","Spanish","North America","Guatemalan Quetzal","gt"],
+["Guinea","Conakry","French","Africa","Guinean Franc","gn"],
+["Guinea-Bissau","Bissau","Portuguese","Africa","West African CFA Franc","gw"],
+["Guyana","Georgetown","English","South America","Guyanese Dollar","gy"],
+["Haiti","Port-au-Prince","French, Haitian Creole","North America","Haitian Gourde","ht"],
+["Honduras","Tegucigalpa","Spanish","North America","Honduran Lempira","hn"],
+["Hungary","Budapest","Hungarian","Europe","Hungarian Forint","hu"],
+["Iceland","Reykjavik","Icelandic","Europe","Icelandic Króna","is"],
+["India","New Delhi","Hindi, English","Asia","Indian Rupee","in"],
+["Indonesia","Jakarta","Indonesian","Asia","Indonesian Rupiah","id"],
+["Iran","Tehran","Persian","Asia","Iranian Rial","ir"],
+["Iraq","Baghdad","Arabic, Kurdish","Asia","Iraqi Dinar","iq"],
+["Ireland","Dublin","Irish, English","Europe","Euro","ie"],
+["Israel","Jerusalem","Hebrew, Arabic","Asia","Israeli New Shekel","il"],
+["Italy","Rome","Italian","Europe","Euro","it"],
+["Jamaica","Kingston","English","North America","Jamaican Dollar","jm"],
+["Japan","Tokyo","Japanese","Asia","Japanese Yen","jp"],
+["Jordan","Amman","Arabic","Asia","Jordanian Dinar","jo"],
+["Kazakhstan","Astana","Kazakh, Russian","Asia","Kazakhstani Tenge","kz"],
+["Kenya","Nairobi","Swahili, English","Africa","Kenyan Shilling","ke"],
+["Kiribati","South Tarawa","English, Gilbertese","Oceania","Australian Dollar","ki"],
+["Kuwait","Kuwait City","Arabic","Asia","Kuwaiti Dinar","kw"],
+["Kyrgyzstan","Bishkek","Kyrgyz, Russian","Asia","Kyrgyzstani Som","kg"],
+["Laos","Vientiane","Lao","Asia","Lao Kip","la"],
+["Latvia","Riga","Latvian","Europe","Euro","lv"],
+["Lebanon","Beirut","Arabic","Asia","Lebanese Pound","lb"],
+["Lesotho","Maseru","Sesotho, English","Africa","Lesotho Loti","ls"],
+["Liberia","Monrovia","English","Africa","Liberian Dollar","lr"],
+["Libya","Tripoli","Arabic","Africa","Libyan Dinar","ly"],
+["Liechtenstein","Vaduz","German","Europe","Swiss Franc","li"],
+["Lithuania","Vilnius","Lithuanian","Europe","Euro","lt"],
+["Luxembourg","Luxembourg City","Luxembourgish, French, German","Europe","Euro","lu"],
+["Madagascar","Antananarivo","Malagasy, French","Africa","Malagasy Ariary","mg"],
+["Malawi","Lilongwe","English, Chichewa","Africa","Malawian Kwacha","mw"],
+["Malaysia","Kuala Lumpur","Malay","Asia","Malaysian Ringgit","my"],
+["Maldives","Malé","Dhivehi","Asia","Maldivian Rufiyaa","mv"],
+["Mali","Bamako","French","Africa","West African CFA Franc","ml"],
+["Malta","Valletta","Maltese, English","Europe","Euro","mt"],
+["Marshall Islands","Majuro","Marshallese, English","Oceania","US Dollar","mh"],
+["Mauritania","Nouakchott","Arabic","Africa","Mauritanian Ouguiya","mr"],
+["Mauritius","Port Louis","English, French","Africa","Mauritian Rupee","mu"],
+["Mexico","Mexico City","Spanish","North America","Mexican Peso","mx"],
+["Micronesia","Palikir","English","Oceania","US Dollar","fm"],
+["Moldova","Chișinău","Romanian","Europe","Moldovan Leu","md"],
+["Monaco","Monaco","French","Europe","Euro","mc"],
+["Mongolia","Ulaanbaatar","Mongolian","Asia","Mongolian Tögrög","mn"],
+["Montenegro","Podgorica","Montenegrin","Europe","Euro","me"],
+["Morocco","Rabat","Arabic, Berber","Africa","Moroccan Dirham","ma"],
+["Mozambique","Maputo","Portuguese","Africa","Mozambican Metical","mz"],
+["Myanmar","Naypyidaw","Burmese","Asia","Myanmar Kyat","mm"],
+["Namibia","Windhoek","English","Africa","Namibian Dollar","na"],
+["Nauru","Yaren","Nauruan, English","Oceania","Australian Dollar","nr"],
+["Nepal","Kathmandu","Nepali","Asia","Nepalese Rupee","np"],
+["Netherlands","Amsterdam","Dutch","Europe","Euro","nl"],
+["New Zealand","Wellington","English, Māori","Oceania","New Zealand Dollar","nz"],
+["Nicaragua","Managua","Spanish","North America","Nicaraguan Córdoba","ni"],
+["Niger","Niamey","French","Africa","West African CFA Franc","ne"],
+["Nigeria","Abuja","English","Africa","Nigerian Naira","ng"],
+["North Korea","Pyongyang","Korean","Asia","North Korean Won","kp"],
+["North Macedonia","Skopje","Macedonian, Albanian","Europe","Macedonian Denar","mk"],
+["Norway","Oslo","Norwegian","Europe","Norwegian Krone","no"],
+["Oman","Muscat","Arabic","Asia","Omani Rial","om"],
+["Pakistan","Islamabad","Urdu, English","Asia","Pakistani Rupee","pk"],
+["Palau","Ngerulmud","Palauan, English","Oceania","US Dollar","pw"],
+["Panama","Panama City","Spanish","North America","Panamanian Balboa","pa"],
+["Papua New Guinea","Port Moresby","English, Tok Pisin","Oceania","Papua New Guinean Kina","pg"],
+["Paraguay","Asunción","Spanish, Guaraní","South America","Paraguayan Guaraní","py"],
+["Peru","Lima","Spanish","South America","Peruvian Sol","pe"],
+["Philippines","Manila","Filipino, English","Asia","Philippine Peso","ph"],
+["Poland","Warsaw","Polish","Europe","Polish Złoty","pl"],
+["Portugal","Lisbon","Portuguese","Europe","Euro","pt"],
+["Qatar","Doha","Arabic","Asia","Qatari Riyal","qa"],
+["Romania","Bucharest","Romanian","Europe","Romanian Leu","ro"],
+["Russia","Moscow","Russian","Europe/Asia","Russian Ruble","ru"],
+["Rwanda","Kigali","Kinyarwanda, English, French","Africa","Rwandan Franc","rw"],
+["Saint Kitts and Nevis","Basseterre","English","North America","East Caribbean Dollar","kn"],
+["Saint Lucia","Castries","English","North America","East Caribbean Dollar","lc"],
+["Saint Vincent and the Grenadines","Kingstown","English","North America","East Caribbean Dollar","vc"],
+["Samoa","Apia","Samoan, English","Oceania","Samoan Tālā","ws"],
+["San Marino","San Marino","Italian","Europe","Euro","sm"],
+["Saudi Arabia","Riyadh","Arabic","Asia","Saudi Riyal","sa"],
+["Senegal","Dakar","French","Africa","West African CFA Franc","sn"],
+["Serbia","Belgrade","Serbian","Europe","Serbian Dinar","rs"],
+["Seychelles","Victoria","Seychellois Creole, English, French","Africa","Seychellois Rupee","sc"],
+["Sierra Leone","Freetown","English","Africa","Sierra Leonean Leone","sl"],
+["Singapore","Singapore","English, Malay, Mandarin, Tamil","Asia","Singapore Dollar","sg"],
+["Slovakia","Bratislava","Slovak","Europe","Euro","sk"],
+["Slovenia","Ljubljana","Slovenian","Europe","Euro","si"],
+["Solomon Islands","Honiara","English","Oceania","Solomon Islands Dollar","sb"],
+["Somalia","Mogadishu","Somali, Arabic","Africa","Somali Shilling","so"],
+["South Africa","Pretoria","Zulu, Xhosa, Afrikaans, English","Africa","South African Rand","za"],
+["South Korea","Seoul","Korean","Asia","South Korean Won","kr"],
+["South Sudan","Juba","English","Africa","South Sudanese Pound","ss"],
+["Spain","Madrid","Spanish","Europe","Euro","es"],
+["Sri Lanka","Sri Jayawardenepura Kotte","Sinhala, Tamil","Asia","Sri Lankan Rupee","lk"],
+["Sudan","Khartoum","Arabic, English","Africa","Sudanese Pound","sd"],
+["Suriname","Paramaribo","Dutch","South America","Surinamese Dollar","sr"],
+["Sweden","Stockholm","Swedish","Europe","Swedish Krona","se"],
+["Switzerland","Bern","German, French, Italian","Europe","Swiss Franc","ch"],
+["Syria","Damascus","Arabic","Asia","Syrian Pound","sy"],
+["Taiwan","Taipei","Mandarin Chinese","Asia","New Taiwan Dollar","tw"],
+["Tajikistan","Dushanbe","Tajik","Asia","Tajikistani Somoni","tj"],
+["Tanzania","Dodoma","Swahili, English","Africa","Tanzanian Shilling","tz"],
+["Thailand","Bangkok","Thai","Asia","Thai Baht","th"],
+["Timor-Leste","Dili","Tetum, Portuguese","Asia","US Dollar","tl"],
+["Togo","Lomé","French","Africa","West African CFA Franc","tg"],
+["Tonga","Nukualofa","Tongan, English","Oceania","Tongan Paanga","to"],
+["Trinidad and Tobago","Port of Spain","English","North America","Trinidad and Tobago Dollar","tt"],
+["Tunisia","Tunis","Arabic","Africa","Tunisian Dinar","tn"],
+["Turkey","Ankara","Turkish","Asia/Europe","Turkish Lira","tr"],
+["Turkmenistan","Ashgabat","Turkmen","Asia","Turkmenistani Manat","tm"],
+["Tuvalu","Funafuti","Tuvaluan, English","Oceania","Australian Dollar","tv"],
+["Uganda","Kampala","English, Swahili","Africa","Ugandan Shilling","ug"],
+["Ukraine","Kyiv","Ukrainian","Europe","Ukrainian Hryvnia","ua"],
+["United Arab Emirates","Abu Dhabi","Arabic","Asia","UAE Dirham","ae"],
+["United Kingdom","London","English","Europe","British Pound Sterling","gb"],
+["United States","Washington D.C.","English","North America","US Dollar","us"],
+["Uruguay","Montevideo","Spanish","South America","Uruguayan Peso","uy"],
+["Uzbekistan","Tashkent","Uzbek","Asia","Uzbekistani Som","uz"],
+["Vanuatu","Port Vila","Bislama, English, French","Oceania","Vanuatu Vatu","vu"],
+["Vatican City","Vatican City","Italian, Latin","Europe","Euro","va"],
+["Venezuela","Caracas","Spanish","South America","Venezuelan Bolívar","ve"],
+["Vietnam","Hanoi","Vietnamese","Asia","Vietnamese Dong","vn"],
+["Yemen","Sanaa","Arabic","Asia","Yemeni Rial","ye"],
+["Zambia","Lusaka","English","Africa","Zambian Kwacha","zm"],
+["Zimbabwe","Harare","English, Shona, Ndebele","Africa","Zimbabwean Dollar","zw"]
+];
+
+countries.sort(function(a,b){return a[0].localeCompare(b[0]);});
+var TOTAL=countries.length;
+document.getElementById('totalDisplay').textContent=TOTAL;
+
+var sel=document.getElementById('sel');
+countries.forEach(function(c){
+  var o=document.createElement('option');
+  o.value=c[0]; o.textContent=c[0]; sel.appendChild(o);
+});
+
+// Score tracking
+var score=0, correctC=0, wrongC=0, attempted=new Set();
+var correct='', answered=false;
+var timerInterval=null, timeLeft=10;
+
+// Audio context
+var audioCtx=null;
+function getAudio(){
+  if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playCorrect(){
+  var ctx=getAudio();
+  var notes=[523,659,784,1047]; // C E G C - happy chord arpeggio
+  notes.forEach(function(freq,i){
+    var osc=ctx.createOscillator();
+    var gain=ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type='sine';
+    osc.frequency.value=freq;
+    var t=ctx.currentTime+i*0.12;
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(0.3,t+0.05);
+    gain.gain.linearRampToValueAtTime(0,t+0.3);
+    osc.start(t); osc.stop(t+0.35);
+  });
+}
+
+function playWrong(){
+  var ctx=getAudio();
+  var notes=[300,250]; // descending sad tones
+  notes.forEach(function(freq,i){
+    var osc=ctx.createOscillator();
+    var gain=ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type='sawtooth';
+    osc.frequency.value=freq;
+    var t=ctx.currentTime+i*0.18;
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(0.25,t+0.05);
+    gain.gain.linearRampToValueAtTime(0,t+0.25);
+    osc.start(t); osc.stop(t+0.3);
+  });
+}
+
+function playTimeout(){
+  var ctx=getAudio();
+  var osc=ctx.createOscillator();
+  var gain=ctx.createGain();
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.type='triangle';
+  osc.frequency.setValueAtTime(400,ctx.currentTime);
+  osc.frequency.linearRampToValueAtTime(150,ctx.currentTime+0.5);
+  gain.gain.setValueAtTime(0.3,ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0,ctx.currentTime+0.5);
+  osc.start(); osc.stop(ctx.currentTime+0.5);
+}
+
+function updateScoreDisplay(){
+  document.getElementById('scoreDisplay').textContent=attempted.size;
+  document.getElementById('correctCount').textContent=correctC;
+  document.getElementById('wrongCount').textContent=wrongC;
+}
+
+function startTimer(){
+  stopTimer();
+  timeLeft=10;
+  updateTimerDisplay();
+  timerInterval=setInterval(function(){
+    timeLeft--;
+    updateTimerDisplay();
+    if(timeLeft<=0){
+      stopTimer();
+      timeExpired();
+    }
+  },1000);
+}
+
+function stopTimer(){
+  if(timerInterval){clearInterval(timerInterval);timerInterval=null;}
+}
+
+function updateTimerDisplay(){
+  var num=document.getElementById('timerNum');
+  var ring=document.getElementById('timerRing');
+  num.textContent=timeLeft;
+  var circumference=150.8;
+  var offset=circumference-(timeLeft/10)*circumference;
+  ring.style.strokeDashoffset=offset;
+  if(timeLeft<=3){
+    num.className='timer-center urgent';
+    ring.className='progress urgent';
+  } else {
+    num.className='timer-center';
+    ring.className='progress';
+  }
+}
+
+function timeExpired(){
+  if(answered) return;
+  answered=true;
+  playTimeout();
+  // highlight correct answer
+  document.querySelectorAll('#opts button').forEach(function(b){
+    if(b.textContent===correct) b.className='reveal';
+    b.disabled=true;
+  });
+  var msg=document.getElementById('msg');
+  msg.className='msg timeout';
+  msg.textContent='⏰ Time\'s up! The correct answer was: '+correct;
+  // count as wrong if not already attempted correctly
+  var c=countries.find(function(x){return x[0]===sel.value;});
+  if(c && !attempted.has(c[0])){
+    attempted.add(c[0]);
+    wrongC++;
+    updateScoreDisplay();
+  }
+  if(c) showInfo(c);
+}
+
+function load(){
+  var name=sel.value;
+  document.getElementById('quiz').style.display='none';
+  document.getElementById('info').style.display='none';
+  stopTimer();
+  if(!name) return;
+
+  var c=countries.find(function(x){return x[0]===name;});
+  correct=c[1]; answered=false;
+
+  var pool=countries.filter(function(x){return x[1]!==c[1];});
+  pool.sort(function(){return Math.random()-.5;});
+  var opts=[c[1],pool[0][1],pool[1][1],pool[2][1]];
+  opts.sort(function(){return Math.random()-.5;});
+
+  document.getElementById('qtxt').textContent='🤔 What is the capital of '+name+'?';
+  var div=document.getElementById('opts'); div.innerHTML='';
+  opts.forEach(function(o){
+    var b=document.createElement('button');
+    b.textContent=o;
+    b.onclick=function(){pick(b,o,c);};
+    div.appendChild(b);
+  });
+  document.getElementById('msg').className='msg';
+  document.getElementById('quiz').style.display='block';
+  startTimer();
+}
+
+function pick(btn,opt,c){
+  if(answered) return;
+  answered=true;
+  stopTimer();
+
+  var msg=document.getElementById('msg');
+  var isNew=!attempted.has(c[0]);
+
+  if(opt===correct){
+    btn.className='correct';
+    document.querySelectorAll('#opts button').forEach(function(b){b.disabled=true;});
+    msg.className='msg ok';
+    msg.textContent='🎉 Correct! Well done!';
+    playCorrect();
+    if(isNew){ attempted.add(c[0]); correctC++; updateScoreDisplay(); }
+    showInfo(c);
+  } else {
+    btn.className='wrong'; btn.disabled=true;
+    msg.className='msg bad';
+    msg.textContent="❌ That's not right. Try another option!";
+    playWrong();
+    answered=false; // allow retry
+    startTimer();   // restart timer for retry
+  }
+}
+
+function showInfo(c){
+  // reset timer display
+  document.getElementById('timerNum').textContent='–';
+  document.getElementById('timerRing').style.strokeDashoffset=0;
+
+  var box=document.getElementById('flagBox');
+  box.innerHTML=''; box.className='flag-box';
+  box.textContent='Loading flag...';
+
+  var img=new Image();
+  img.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
+  img.alt='Flag of '+c[0];
+  var sources=[
+    'https://cdn.jsdelivr.net/gh/hampusborgos/country-flags@main/svg/'+c[5]+'.svg',
+    'https://flagcdn.com/w320/'+c[5]+'.png',
+    'https://flagsapi.com/'+c[5].toUpperCase()+'/flat/64.png'
+  ];
+  var idx=0;
+  img.onerror=function(){ idx++; if(idx<sources.length){img.src=sources[idx];}else{box.textContent='🏳️';box.style.fontSize='3rem';} };
+  img.onload=function(){ box.innerHTML=''; box.appendChild(img); };
+  img.src=sources[0];
+
+  document.getElementById('iname').textContent=c[0];
+  document.getElementById('icap').textContent=c[1];
+  document.getElementById('ilang').textContent=c[2];
+  document.getElementById('icon').textContent=c[3];
+  document.getElementById('icur').textContent=c[4];
+  document.getElementById('info').style.display='block';
+}
+
+function resetQuiz(){
+  document.getElementById('sel').value='';
+  document.getElementById('quiz').style.display='none';
+  document.getElementById('info').style.display='none';
+  document.getElementById('timerNum').textContent='–';
+  document.getElementById('timerRing').style.strokeDashoffset=0;
+  document.getElementById('timerRing').className='progress';
+  stopTimer();
+}
+</script>
+</body>
+</html>
